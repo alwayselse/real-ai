@@ -6,3 +6,5 @@ from .user_correction import UserCorrection
 from .memory_candidate import MemoryCandidate
 from .trust_event import TrustEvent
 from .output_event import OutputEvent
+from .memory_embedding import MemoryEmbedding
+from .probe_execution_log import ProbeExecutionLog

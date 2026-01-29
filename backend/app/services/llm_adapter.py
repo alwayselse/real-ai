@@ -1,29 +1,66 @@
-from google import genai
-from google.genai import types
+"""
+LLM Adapter
 
-from app.core.config import settings
+Backwards-compatible wrapper around the new provider system.
+Legacy code can still use call_llm_raw() without changes.
+"""
+
+from app.services.llm_providers.registry import llm_registry
+import asyncio
 
 
-def call_llm_raw(prompt: str) -> str:
+def call_llm_raw(
+    prompt: str,
+    model: str = "gemini-1.5-flash",
+    provider: str = "gemini"
+) -> str:
     """
-    Raw Gemini call using the stable google-genai SDK.
-    No memory. No verification. No retries.
+    Raw LLM call (backwards compatible).
+    
+    Defaults to Gemini for legacy compatibility.
+    Use llm_registry.generate() directly for async/await support.
     """
-
-    if not settings.GEMINI_API_KEY:
-        raise RuntimeError("GEMINI_API_KEY not set")
-
-    client = genai.Client(api_key=settings.GEMINI_API_KEY)
-
-    response = client.models.generate_content(
-        model="gemini-3-flash-preview",  # ✅ stable + always available
-        contents=prompt,
-        config=types.GenerateContentConfig(
+    
+    # Run async function in sync context for backwards compatibility
+    response = asyncio.run(
+        llm_registry.generate(
+            prompt=prompt,
+            model_id=model,
+            provider_name=provider,
             temperature=0.3,
-        ),
+        )
     )
-
+    
+    if not response.success:
+        raise RuntimeError(f"LLM error: {response.error}")
+    
     if not response.text:
         raise RuntimeError("LLM returned empty response")
-
+    
     return response.text
+
+
+async def call_llm_async(
+    prompt: str,
+    model: str = "gemini-1.5-flash",
+    provider: str = None,
+    **kwargs
+):
+    """
+    Async LLM call using the provider registry.
+    
+    Args:
+        prompt: Input text
+        model: Model ID (provider auto-detected if not specified)
+        provider: Optional provider name
+        **kwargs: Additional parameters (temperature, max_tokens, etc.)
+    
+    Returns:
+        LLMResponse object with full details
+    """
+    return await llm_registry.generate(
+        prompt=prompt,
+        model_id=model,
+        provider_name=provider,
+        **kwargs
+    )
