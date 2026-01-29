@@ -24,3 +24,7 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Deployment documentation (contains sensitive info)
+DEPLOYMENT_GUIDE.md
+webapp-logs.zip

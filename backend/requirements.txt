@@ -1,6 +1,7 @@
 # FastAPI Framework
 fastapi
 uvicorn[standard]
+gunicorn                
 
 # Data Validation
 pydantic
@@ -13,8 +14,7 @@ python-dotenv
 sqlalchemy
 psycopg2-binary          # PostgreSQL driver (sync)
 asyncpg                  # PostgreSQL driver (async) - for future async operations
-alembic                  # Database migrations (optional but recommended)
-
+alembic                  # Database migrations optional but recommended)
 # HTTP Client
 aiohttp
 

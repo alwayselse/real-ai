@@ -1,0 +1,66 @@
+# Production Docker Compose (Local testing only)
+# For Azure deployment, use Azure Database for PostgreSQL Flexible Server
+# This file is for testing production Docker image locally before pushing to Azure
+
+version: '3.8'
+
+services:
+  # FastAPI backend service
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: real-ai-backend:latest
+    container_name: real-ai-backend-prod
+    ports:
+      - "8000:8000"
+    environment:
+      # Database connection (uses Azure PostgreSQL in production)
+      - DATABASE_URL=${DATABASE_URL}
+      
+      # LLM API Keys (set these in Azure App Service environment variables)
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - GROQ_API_KEY=${GROQ_API_KEY}
+      
+      # CORS configuration (Cloudflare Pages)
+      - CORS_ORIGINS=https://*.pages.dev,http://localhost:3000
+      
+      # Environment
+      - ENVIRONMENT=production
+      
+      # Port configuration
+      - PORT=8000
+    
+    # Health check configuration
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    
+    # Restart policy
+    restart: unless-stopped
+    
+    # Resource limits (adjust based on your needs)
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 1G
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+    
+    # Logging configuration
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+# Networks (optional, for future microservices)
+networks:
+  default:
+    name: real-ai-network
