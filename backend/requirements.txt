@@ -1,9 +1,27 @@
+# FastAPI Framework
 fastapi
 uvicorn[standard]
+
+# Data Validation
 pydantic
-python-dotenv
-sqlalchemy
-psycopg2-binary
-aiohttp
 pydantic-settings
+
+# Environment Variables
+python-dotenv
+
+# Database
+sqlalchemy
+psycopg2-binary          # PostgreSQL driver (sync)
+asyncpg                  # PostgreSQL driver (async) - for future async operations
+alembic                  # Database migrations (optional but recommended)
+
+# HTTP Client
+aiohttp
+
+# LLM Providers
 google-genai
+
+# Optional: Testing
+# pytest
+# pytest-asyncio
+# httpx                  # For testing FastAPI endpoints

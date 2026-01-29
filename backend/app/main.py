@@ -39,3 +39,6 @@ app.include_router(memory_candidates_router)
 
 from app.api.llm.router import router as llm_router
 app.include_router(llm_router)
+
+from app.api.analysis.router import router as analysis_router
+app.include_router(analysis_router)

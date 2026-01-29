@@ -1,0 +1,94 @@
+# Real-AI PostgreSQL with pgvector
+# Usage:
+#   Start:   docker-compose up -d
+#   Stop:    docker-compose down
+#   Reset:   docker-compose down -v (deletes all data!)
+#   Logs:    docker-compose logs -f postgres
+
+version: '3.8'
+
+services:
+  # PostgreSQL 16 with pgvector extension
+  postgres:
+    # Official pgvector image with PostgreSQL 16
+    # This includes the pgvector extension pre-installed
+    image: pgvector/pgvector:pg16
+    
+    container_name: real-ai-postgres
+    
+    # Always restart container if it crashes
+    restart: unless-stopped
+    
+    environment:
+      # Database name - will be created automatically
+      POSTGRES_DB: real_ai
+      
+      # Default superuser credentials
+      # SECURITY: Change these in production!
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      
+      # Performance tuning for development
+      # Shared buffers: Amount of memory for caching
+      POSTGRES_SHARED_BUFFERS: 256MB
+      
+      # Max connections allowed
+      POSTGRES_MAX_CONNECTIONS: 100
+    
+    ports:
+      # Map container port 5432 to host port 5432
+      # Format: "HOST_PORT:CONTAINER_PORT"
+      - "5432:5432"
+    
+    volumes:
+      # Persist data across container restarts
+      # Named volume 'postgres_data' stores all database files
+      - postgres_data:/var/lib/postgresql/data
+      
+      # Optional: Custom initialization scripts
+      # Uncomment to run SQL scripts on first startup
+      # - ./init-scripts:/docker-entrypoint-initdb.d
+    
+    healthcheck:
+      # Check if PostgreSQL is ready to accept connections
+      test: ["CMD-SHELL", "pg_isready -U postgres -d real_ai"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    
+    networks:
+      - real-ai-network
+
+  # Optional: pgAdmin for database management
+  # Uncomment if you want a web UI for PostgreSQL
+  # pgadmin:
+  #   image: dpage/pgadmin4:latest
+  #   container_name: real-ai-pgadmin
+  #   restart: unless-stopped
+  #   environment:
+  #     PGADMIN_DEFAULT_EMAIL: admin@real-ai.com
+  #     PGADMIN_DEFAULT_PASSWORD: admin
+  #     PGADMIN_LISTEN_PORT: 80
+  #   ports:
+  #     - "5050:80"
+  #   volumes:
+  #     - pgadmin_data:/var/lib/pgadmin
+  #   networks:
+  #     - real-ai-network
+  #   depends_on:
+  #     - postgres
+
+# Named volumes for data persistence
+volumes:
+  postgres_data:
+    driver: local
+    # Data stored in: /var/lib/docker/volumes/backend_postgres_data
+  
+  # pgadmin_data:
+  #   driver: local
+
+# Custom network for service communication
+networks:
+  real-ai-network:
+    driver: bridge
