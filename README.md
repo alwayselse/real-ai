@@ -113,6 +113,3 @@ Representative test suites are located in:
 
 Run specific tests as needed for your environment and configured providers.
 
-## License
-
-Internal project repository. Add a formal license file if you plan public distribution.
