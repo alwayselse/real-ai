@@ -79,12 +79,29 @@ class GeminiProvider(BaseLLMProvider):
                     error="Empty response from Gemini"
                 )
             
+            # Extract token usage from Gemini response
+            input_tokens = None
+            output_tokens = None
+            total_tokens = None
+            
+            try:
+                if hasattr(response, 'usage_metadata'):
+                    usage = response.usage_metadata
+                    input_tokens = getattr(usage, 'prompt_token_count', None)
+                    output_tokens = getattr(usage, 'candidates_token_count', None)
+                    total_tokens = getattr(usage, 'total_token_count', None)
+            except Exception:
+                pass  # Token info not critical
+            
             return LLMResponse(
                 text=response.text,
                 model=model,
                 provider=self.PROVIDER_NAME,
                 execution_time_ms=execution_time_ms,
                 success=True,
+                input_tokens=input_tokens,
+                output_tokens=output_tokens,
+                total_tokens=total_tokens,
                 metadata={
                     "finish_reason": "stop"
                 }

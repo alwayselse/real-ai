@@ -28,3 +28,10 @@ Thumbs.db
 # Deployment documentation (contains sensitive info)
 DEPLOYMENT_GUIDE.md
 webapp-logs.zip
+
+# Deployment artifacts / metadata
+frontend/.deployment
+frontend/deploy.zip
+
+# Generated test result dumps
+tests/*.json

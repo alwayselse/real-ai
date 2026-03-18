@@ -8,3 +8,6 @@ from .trust_event import TrustEvent
 from .output_event import OutputEvent
 from .memory_embedding import MemoryEmbedding
 from .probe_execution_log import ProbeExecutionLog
+from .conversation_log import ConversationLog
+from .chat_session import ChatSession
+from .project import Project

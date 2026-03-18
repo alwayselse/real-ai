@@ -51,8 +51,9 @@ async def run_all_probes_parallel(
     # Calculate total signals
     total_signals = sum(report.signal_count for report in probe_reports)
     
-    # Calculate confidence penalty based on signals
-    confidence_penalty = calculate_confidence_penalty(probe_reports)
+    # Note: confidence_penalty is now calculated in router with length normalization
+    # Keeping this for backward compatibility
+    confidence_penalty = 0.0
     
     return MultiLLMAnalysisResult(
         request_id=request_id,
@@ -64,36 +65,58 @@ async def run_all_probes_parallel(
     )
 
 
-def calculate_confidence_penalty(probe_reports: List[ProbeReport]) -> float:
+def calculate_confidence_penalty(
+    probe_reports: List[ProbeReport],
+    answer_length: int = 0
+) -> float:
     """
     Calculate how much multi-LLM signals should reduce confidence.
     
-    This is a deterministic system-owned calculation.
+    New formula:
+    - Reduced penalty weights (assumptions: 0.08, counterexamples: 0.10)
+    - Length normalization: Longer answers get tolerance
+    - Max penalty cap: 0.4 (reduced from 0.5)
     """
     
-    penalty = 0.0
+    raw_penalty = 0.0
     
     for report in probe_reports:
         if not report.success:
             continue
         
-        # Different probe types have different penalty weights
+        # Different probe types with REDUCED penalty weights
         if report.probe_name == "claim_refinement":
             # Ambiguous claims reduce confidence
             for signal in report.extracted_signals:
                 if hasattr(signal, 'ambiguity_score'):
-                    penalty += signal.ambiguity_score * 0.1  # Max 0.1 per ambiguous claim
+                    raw_penalty += signal.ambiguity_score * 0.05  # Reduced from 0.1
         
         elif report.probe_name == "assumption_detection":
             # Each assumption reduces confidence
-            penalty += report.signal_count * 0.15  # 0.15 per assumption
+            raw_penalty += report.signal_count * 0.08  # Reduced from 0.15
         
         elif report.probe_name == "counterexample_generation":
             # Each counterexample reduces confidence
-            penalty += report.signal_count * 0.2  # 0.2 per counterexample
+            raw_penalty += report.signal_count * 0.10  # Reduced from 0.2
     
-    # Cap penalty at 0.5 (can't reduce confidence by more than 50%)
-    return min(penalty, 0.5)
+    # Length normalization: Longer answers get more tolerance
+    word_count = answer_length // 5  # Rough word count (5 chars per word avg)
+    
+    if word_count < 20:
+        # Short answer (< 100 chars): No reduction - should be precise
+        length_factor = 1.0
+    elif word_count < 100:
+        # Medium answer (100-500 chars): Slight reduction
+        length_factor = 0.85
+    else:
+        # Long answer (> 500 chars): More tolerance for complexity
+        length_factor = 0.70
+    
+    # Apply length adjustment
+    adjusted_penalty = raw_penalty * length_factor
+    
+    # Cap penalty at 0.4 (reduced from 0.5)
+    return min(adjusted_penalty, 0.4)
 
 
 def save_probe_reports_to_db(
@@ -105,38 +128,43 @@ def save_probe_reports_to_db(
     Save probe execution logs to database for transparency.
     """
     
-    for report in probe_reports:
-        # Serialize signals to JSON
-        signals_json = json.dumps([
-            {
-                "signal_type": s.signal_type,
-                "claim_text": s.claim_text,
-                "reason": s.reason,
-                "confidence": s.confidence,
-                **({"ambiguity_score": s.ambiguity_score} if hasattr(s, 'ambiguity_score') else {}),
-                **({"assumption_text": s.assumption_text} if hasattr(s, 'assumption_text') else {}),
-                **({"counterexample_text": s.counterexample_text} if hasattr(s, 'counterexample_text') else {})
-            }
-            for s in report.extracted_signals
-        ])
+    try:
+        for report in probe_reports:
+            # Serialize signals to JSON
+            signals_json = json.dumps([
+                {
+                    "signal_type": s.signal_type,
+                    "claim_text": s.claim_text,
+                    "reason": s.reason,
+                    "confidence": s.confidence,
+                    **({"ambiguity_score": s.ambiguity_score} if hasattr(s, 'ambiguity_score') else {}),
+                    **({"assumption_text": s.assumption_text} if hasattr(s, 'assumption_text') else {}),
+                    **({"counterexample_text": s.counterexample_text} if hasattr(s, 'counterexample_text') else {})
+                }
+                for s in report.extracted_signals
+            ])
+            
+            log = ProbeExecutionLog(
+                request_id=request_id,
+                probe_name=report.probe_name,
+                model_used=report.model_used,
+                prompt_sent=report.prompt_sent,
+                raw_response=report.raw_response,
+                execution_time_ms=report.execution_time_ms,
+                signal_count=report.signal_count,
+                reasoning_summary=report.reasoning_summary,
+                extracted_signals=signals_json,
+                success="true" if report.success else "false",
+                error_message=report.error_message
+            )
+            
+            db.add(log)
         
-        log = ProbeExecutionLog(
-            request_id=request_id,
-            probe_name=report.probe_name,
-            model_used=report.model_used,
-            prompt_sent=report.prompt_sent,
-            raw_response=report.raw_response,
-            execution_time_ms=report.execution_time_ms,
-            signal_count=report.signal_count,
-            reasoning_summary=report.reasoning_summary,
-            extracted_signals=signals_json,
-            success="true" if report.success else "false",
-            error_message=report.error_message
-        )
-        
-        db.add(log)
-    
-    db.commit()
+        db.commit()
+    except Exception as e:
+        db.rollback()
+        print(f"Failed to save probe reports: {e}")
+        # Don't raise - allow the main response to continue even if logging fails
 
 
 async def analyze_with_probes(

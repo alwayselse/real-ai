@@ -21,6 +21,10 @@ aiohttp
 # LLM Providers
 google-genai
 
+# Vector Database
+pgvector
+numpy
+
 # Optional: Testing
 # pytest
 # pytest-asyncio

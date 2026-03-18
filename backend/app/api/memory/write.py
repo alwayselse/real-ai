@@ -1,9 +1,9 @@
 import uuid
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.db.deps import get_db
-from app.api.memory.schemas import MemoryCreate
+from app.api.memory.schemas import MemoryCreate, MemoryUpdate, MemoryResponse
 from app.db.models.user_memory import UserMemory
 from app.db.models.project_memory import ProjectMemory
 
@@ -16,7 +16,6 @@ def create_user_memory(
     db: Session = Depends(get_db),
 ):
     memory = UserMemory(
-        id=str(uuid.uuid4()),
         key=payload.key,
         value=payload.value,
         approved=False,
@@ -36,7 +35,6 @@ def create_project_memory(
     db: Session = Depends(get_db),
 ):
     memory = ProjectMemory(
-        id=str(uuid.uuid4()),
         project_id=project_id,
         key=payload.key,
         value=payload.value,
@@ -109,3 +107,38 @@ def delete_project_memory(
     db.commit()
 
     return {"status": "deleted"}
+
+
+@router.patch("/project/{memory_id}", response_model=MemoryResponse)
+def update_project_memory(
+    memory_id: int,
+    payload: MemoryUpdate,
+    db: Session = Depends(get_db),
+):
+    """Update project memory (edit key, value, or approval status)"""
+    memory = db.get(ProjectMemory, memory_id)
+    
+    if not memory:
+        raise HTTPException(status_code=404, detail="Project memory not found")
+    
+    if payload.key is not None:
+        memory.key = payload.key
+    
+    if payload.value is not None:
+        memory.value = payload.value
+    
+    if payload.approved is not None:
+        memory.approved = payload.approved
+    
+    db.commit()
+    db.refresh(memory)
+    
+    return MemoryResponse(
+        id=memory.id,
+        project_id=memory.project_id,
+        key=memory.key,
+        value=memory.value,
+        approved=memory.approved,
+        source=memory.source,
+        created_at=memory.created_at.isoformat(),
+    )

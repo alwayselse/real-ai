@@ -12,6 +12,11 @@ class LLMResponse(BaseModel):
     success: bool
     error: Optional[str] = None
     metadata: Dict[str, Any] = {}
+    
+    # Token usage (when available from provider)
+    input_tokens: Optional[int] = None
+    output_tokens: Optional[int] = None
+    total_tokens: Optional[int] = None
 
 
 class BaseLLMProvider(ABC):

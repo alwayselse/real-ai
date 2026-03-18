@@ -19,10 +19,38 @@ echo "📍 Port: ${PORT:-8000}"
 #     exit 1
 # }
 
-# Run database migrations (if using Alembic)
-# Uncomment when you set up Alembic migrations
-# echo "🔄 Running database migrations..."
-# alembic upgrade head
+# Run database migrations for cost tracking (v1.4) and session memory (v1.11)
+echo "🔄 Running database migrations..."
+python -c "
+from sqlalchemy import create_engine, text
+from app.core.config import settings
+import sys
+
+try:
+    engine = create_engine(settings.DATABASE_URL)
+    with engine.connect() as conn:
+        # Add cost tracking columns if they don't exist (v1.4)
+        conn.execute(text('ALTER TABLE conversation_logs ADD COLUMN IF NOT EXISTS input_tokens INTEGER;'))
+        conn.execute(text('ALTER TABLE conversation_logs ADD COLUMN IF NOT EXISTS output_tokens INTEGER;'))
+        conn.execute(text('ALTER TABLE conversation_logs ADD COLUMN IF NOT EXISTS total_tokens INTEGER;'))
+        conn.execute(text('ALTER TABLE conversation_logs ADD COLUMN IF NOT EXISTS estimated_cost_usd DOUBLE PRECISION;'))
+        
+        # Add session memory columns (v1.11)
+        conn.execute(text('ALTER TABLE conversation_logs ADD COLUMN IF NOT EXISTS turn_number INTEGER;'))
+        conn.commit()
+    print('✅ Migrations completed')
+except Exception as e:
+    print(f'⚠️  Migration warning: {e}')
+    # Don't fail startup on migration errors
+" || echo "⚠️  Migrations skipped"
+
+# Run session memory migration script (v1.11)
+echo "🔄 Running session memory migration..."
+python migrate_session_memory.py || echo "⚠️  Session migration skipped (may already exist)"
+
+# Run projects migration script (v1.12)
+echo "🔄 Running projects migration..."
+python migrate_projects.py || echo "⚠️  Projects migration skipped (may already exist)"
 
 echo "✅ Starting Gunicorn with Uvicorn workers..."
 

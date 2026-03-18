@@ -16,13 +16,13 @@ class CloudflareProvider(BaseLLMProvider):
     
     BASE_URL = "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run/{model}"
     
-    # Available models with human-readable names
+    # Available models - Top 5 by parameter count
     MODELS = {
-        "@cf/meta/llama-3.1-8b-instruct": "Llama 3.1 8B (Fast)",
-        "@cf/meta/llama-3-8b-instruct": "Llama 3 8B",
-        "@cf/mistral/mistral-7b-instruct-v0.1": "Mistral 7B Instruct",
-        "@cf/qwen/qwen1.5-7b-chat-awq": "Qwen 1.5 7B Chat",
-        "@cf/microsoft/phi-2": "Phi-2 (Compact)",
+        "@cf/openai/gpt-oss-120b": "GPT OSS 120B (Largest)",
+        "@cf/meta/llama-3.3-70b-instruct-fp8-fast": "Llama 3.3 70B Instruct (Fastest)",
+        "@cf/qwen/qwen3-30b-a3b-fp8": "Qwen 3 30B (High Performance)",
+        "@cf/mistralai/mistral-small-3.1-24b-instruct": "Mistral Small 3.1 24B Instruct",
+        "@cf/meta/llama-4-scout-17b-16e-instruct": "Llama 4 Scout 17B Multimodal",
     }
     
     def get_provider_name(self) -> str:
@@ -110,7 +110,37 @@ class CloudflareProvider(BaseLLMProvider):
                         )
                     
                     data = await response.json()
-                    result_text = data.get("result", {}).get("response", "")
+                    
+                    # Handle multiple Cloudflare response formats (GPT OSS 120B uses different format)
+                    result_text = ""
+                    
+                    if "result" in data:
+                        result = data["result"]
+                        if isinstance(result, dict):
+                            # Method 1: OpenAI format - {"result": {"choices": [{"message": {"content": "text"}}]}}
+                            if "choices" in result and len(result["choices"]) > 0:
+                                message = result["choices"][0].get("message", {})
+                                result_text = message.get("content", "")
+                            
+                            # Method 2: Standard format - {"result": {"response": "text"}}
+                            if not result_text:
+                                result_text = result.get("response") or result.get("text", "")
+                        elif isinstance(result, list) and len(result) > 0:
+                            # Method 3: Array format - {"result": [{"response": "text"}]}
+                            result_text = result[0].get("response") or result[0].get("text", "")
+                        elif isinstance(result, str):
+                            # Method 4: Direct string - {"result": "text"}
+                            result_text = result
+                    
+                    # Fallback: {"response": "text"} or {"text": "text"}
+                    if not result_text:
+                        result_text = data.get("response") or data.get("text", "")
+                    
+                    # Cloudflare doesn't return token counts, estimate based on text length
+                    # Rough estimate: ~4 chars per token (industry standard)
+                    input_tokens = len(prompt) // 4 if prompt else None
+                    output_tokens = len(result_text) // 4 if result_text else None
+                    total_tokens = (input_tokens or 0) + (output_tokens or 0)
                     
                     return LLMResponse(
                         text=result_text,
@@ -118,8 +148,12 @@ class CloudflareProvider(BaseLLMProvider):
                         provider=self.PROVIDER_NAME,
                         execution_time_ms=execution_time_ms,
                         success=True,
+                        input_tokens=input_tokens,
+                        output_tokens=output_tokens,
+                        total_tokens=total_tokens if total_tokens > 0 else None,
                         metadata={
-                            "finish_reason": "stop"
+                            "finish_reason": "stop",
+                            "token_estimate": True
                         }
                     )
         

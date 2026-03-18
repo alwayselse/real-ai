@@ -2,7 +2,6 @@ from typing import Dict, Optional, List
 from pydantic import BaseModel
 
 from .base import BaseLLMProvider, LLMResponse
-from .gemini import GeminiProvider
 from .cloudflare import CloudflareProvider
 
 
@@ -26,8 +25,7 @@ class ProviderRegistry:
         self._register_default_providers()
     
     def _register_default_providers(self):
-        """Register built-in providers."""
-        self.register_provider(GeminiProvider())
+        """Register built-in providers - Cloudflare only."""
         self.register_provider(CloudflareProvider())
     
     def register_provider(self, provider: BaseLLMProvider):

@@ -17,7 +17,7 @@ from .cf_client import cf_client
 from .schemas import ProbeReport, AssumptionSignal
 
 
-ASSUMPTION_DETECTION_MODEL = "@cf/mistral/mistral-7b-instruct-v0.1"
+ASSUMPTION_DETECTION_MODEL = "@cf/mistralai/mistral-small-3.1-24b-instruct"
 
 ASSUMPTION_DETECTION_PROMPT = """You are analyzing an AI-generated answer for unstated assumptions.
 

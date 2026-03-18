@@ -17,7 +17,7 @@ from .cf_client import cf_client
 from .schemas import ProbeReport, ProbeSignal, ClaimRefinementSignal
 
 
-CLAIM_REFINEMENT_MODEL = "@cf/meta/llama-3-8b-instruct"
+CLAIM_REFINEMENT_MODEL = "@cf/qwen/qwen3-30b-a3b-fp8"
 
 CLAIM_REFINEMENT_PROMPT = """You are analyzing an AI-generated answer for claim boundary clarity.
 

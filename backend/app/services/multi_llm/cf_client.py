@@ -92,8 +92,30 @@ class CloudflareClient:
                     
                     data = await response.json()
                     
-                    # CF Workers AI response format
-                    result_text = data.get("result", {}).get("response", "")
+                    # Handle multiple CF Workers AI response formats
+                    result_text = ""
+                    
+                    if "result" in data:
+                        result = data["result"]
+                        if isinstance(result, dict):
+                            # Method 1: OpenAI format - {"result": {"choices": [{"message": {"content": "text"}}]}}
+                            if "choices" in result and len(result["choices"]) > 0:
+                                message = result["choices"][0].get("message", {})
+                                result_text = message.get("content", "")
+                            
+                            # Method 2: Standard format - {"result": {"response": "text"}}
+                            if not result_text:
+                                result_text = result.get("response") or result.get("text", "")
+                        elif isinstance(result, list) and len(result) > 0:
+                            # Method 3: Array format - {"result": [{"response": "text"}]}
+                            result_text = result[0].get("response") or result[0].get("text", "")
+                        elif isinstance(result, str):
+                            # Method 4: Direct string - {"result": "text"}
+                            result_text = result
+                    
+                    # Fallback: {"response": "text"} or {"text": "text"}
+                    if not result_text:
+                        result_text = data.get("response") or data.get("text", "")
                     
                     return {
                         "response": result_text,

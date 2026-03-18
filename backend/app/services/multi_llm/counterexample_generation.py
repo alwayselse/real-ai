@@ -17,7 +17,7 @@ from .cf_client import cf_client
 from .schemas import ProbeReport, CounterexampleSignal
 
 
-COUNTEREXAMPLE_GENERATION_MODEL = "@cf/meta/llama-3-8b-instruct"
+COUNTEREXAMPLE_GENERATION_MODEL = "@cf/meta/llama-4-scout-17b-16e-instruct"
 
 COUNTEREXAMPLE_GENERATION_PROMPT = """You are analyzing an AI-generated answer for potential counterexamples.
 

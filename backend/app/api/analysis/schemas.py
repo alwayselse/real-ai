@@ -124,14 +124,30 @@ class ProbeReportResponse(BaseModel):
 # Response Models - Analysis Results
 # ============================================================================
 
+class EvaluatorResultResponse(BaseModel):
+    """Single AI evaluator result (0-100 score with reasoning)."""
+    
+    evaluator: str = Field(..., description="Evaluator name", example="Factual Accuracy")
+    model: str = Field(..., description="Model used for this evaluation", example="@cf/meta/llama-3.3-70b-instruct-fp8-fast")
+    score: int = Field(..., ge=0, le=100, description="Raw score 0-100", example=85)
+    reasoning: str = Field(..., description="Evaluation reasoning", example="Answer provides a clear, verifiable fact with no ambiguity.")
+
+
 class ConfidenceBreakdownResponse(BaseModel):
     """Breakdown of confidence score components."""
     
-    base: float = Field(0.5, description="Base confidence score")
-    memory_grounding: float = Field(..., description="Memory grounding adjustment")
-    overconfidence_penalty: float = Field(..., description="Overconfidence detection penalty")
-    multi_llm_penalty: float = Field(..., description="Multi-LLM probe penalty")
-    final: float = Field(..., ge=0.0, le=1.0, description="Final confidence score")
+    # Mathematical fields (deprecated, kept for backward compatibility)
+    base: Optional[float] = Field(None, description="[Deprecated] Base confidence score")
+    memory_grounding: Optional[float] = Field(None, description="[Deprecated] Memory grounding adjustment")
+    overconfidence_penalty: Optional[float] = Field(None, description="[Deprecated] Overconfidence detection penalty")
+    multi_llm_penalty: Optional[float] = Field(None, description="[Deprecated] Multi-LLM probe penalty")
+    length_factor: Optional[float] = Field(None, description="[Deprecated] Length normalization factor")
+    
+    # AI-based scoring
+    final: float = Field(..., ge=0.0, le=1.0, description="Final confidence score (0.0-1.0)")
+    explanation: str = Field(..., description="Combined AI evaluation explanation")
+    evaluations: Optional[List[EvaluatorResultResponse]] = Field(None, description="3 AI evaluator results")
+
 
 
 class AnalysisResultResponse(BaseModel):
@@ -157,6 +173,7 @@ class AnalysisResultResponse(BaseModel):
     memory_grounded: bool = Field(..., example=False)
     contradictions_found: int = Field(..., ge=0, example=0)
     overclaims_found: int = Field(..., ge=0, example=2)
+    relevant_context_count: int = Field(default=0, ge=0, example=3, description="Number of relevant past conversations retrieved")
 
 
 class GenerateWithProbesResponse(BaseModel):

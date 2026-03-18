@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from datetime import datetime
+from typing import Optional
 
 from app.db.deps import get_db
 from app.db.models.memory_candidate import MemoryCandidate
@@ -65,11 +66,15 @@ def review_memory_candidate(
         candidate.approved = True
 
         # 🔒 THIS is the only place memory is written
+        # Generate a meaningful key from content
+        key = f"fact_{candidate.id}"
+        
         memory = ProjectMemory(
             project_id=candidate.project_id,
-            key="learned_fact",
+            key=key,
             value=candidate.content,
             approved=True,
+            source="learned"
         )
         db.add(memory)
     else:
@@ -89,3 +94,41 @@ def review_memory_candidate(
         created_at=candidate.created_at.isoformat(),
         reviewed_at=candidate.reviewed_at.isoformat(),
     )
+
+
+@router.get("/pending", response_model=list[MemoryCandidateResponse])
+def list_pending_candidates(
+    project_id: Optional[int] = None,
+    db: Session = Depends(get_db),
+):
+    """
+    List all pending memory candidates awaiting review.
+    
+    **Filter by project_id** to see candidates for specific project.
+    """
+    from typing import Optional
+    
+    query = db.query(MemoryCandidate).filter(
+        MemoryCandidate.approved == False,
+        MemoryCandidate.rejected == False
+    )
+    
+    if project_id:
+        query = query.filter(MemoryCandidate.project_id == project_id)
+    
+    candidates = query.order_by(MemoryCandidate.created_at.desc()).all()
+    
+    return [
+        MemoryCandidateResponse(
+            id=c.id,
+            project_id=c.project_id,
+            content=c.content,
+            scope=c.scope,
+            source_claim=c.source_claim,
+            approved=c.approved,
+            rejected=c.rejected,
+            created_at=c.created_at.isoformat(),
+            reviewed_at=c.reviewed_at.isoformat() if c.reviewed_at else None
+        )
+        for c in candidates
+    ]
