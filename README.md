@@ -494,13 +494,7 @@ For larger architecture changes, include rationale and rollout plan in PR descri
 
 ---
 
-## 18) License
-
-No license file is currently present in this repository. If you plan to open-source usage formally, add a `LICENSE` file (for example MIT/Apache-2.0) and update this section.
-
----
-
-## 19) Author / Credits
+## 18) Author / Credits
 
 - **Primary repository author:** Nikhil Jha ([alwayselse](https://github.com/alwayselse))
 - Built with FastAPI, React, PostgreSQL/pgvector, and Cloudflare Workers AI.
